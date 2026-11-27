@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>スコア入力＆2連単・3連単生成（予想履歴対応）</title>
+  <title>スコア入力＆2連単・3連単生成（A1/A2/B1一括対応）</title>
   <style>
     * {
       box-sizing: border-box;
@@ -27,6 +27,43 @@
       display: grid;
       grid-template-columns: 1.6fr 1fr;
       gap: 10px;
+    }
+    .rank-batch-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .btn-rank-batch {
+      min-height: 40px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    .btn-rank-a1 {
+      color: #7c2d12;
+      background-color: #ffedd5;
+      border: 1px solid #fdba74;
+    }
+    .btn-rank-a1:active {
+      background-color: #fed7aa;
+    }
+    .btn-rank-a2 {
+      color: #1e3a8a;
+      background-color: #dbeafe;
+      border: 1px solid #93c5fd;
+    }
+    .btn-rank-a2:active {
+      background-color: #bfdbfe;
+    }
+    .btn-rank-b1 {
+      color: #1f2937;
+      background-color: #f1f5f9;
+      border: 1px solid #cbd5e1;
+    }
+    .btn-rank-b1:active {
+      background-color: #e2e8f0;
     }
     .csv-actions {
       display: grid;
@@ -163,6 +200,18 @@
     }
     .btn-secondary:active {
       background-color: #cbd5e1;
+    }
+    .btn-course-reset {
+      width: 100%;
+      margin-top: 8px;
+      min-height: 40px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #1e3a8a;
+      background-color: #dbeafe;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
     }
     .save-status {
       margin-top: 8px;
@@ -370,6 +419,12 @@
         </div>
       </div>
 
+      <div class="rank-batch-grid">
+        <button id="setAllA1Btn" class="btn-rank-batch btn-rank-a1" type="button">全艇 A1</button>
+        <button id="setAllA2Btn" class="btn-rank-batch btn-rank-a2" type="button">全艇 A2</button>
+        <button id="setAllB1Btn" class="btn-rank-batch btn-rank-b1" type="button">全艇 B1</button>
+      </div>
+
       <div class="csv-actions">
         <button id="csvUploadBtn" class="btn-secondary" type="button">CSVファイルを選ぶ</button>
         <button id="downloadSampleBtn" class="btn-secondary" type="button">雛形CSV保存</button>
@@ -401,6 +456,7 @@
         <button id="resetDefaultBtn" class="btn-secondary" type="button">初期値に戻す</button>
         <button id="clearInputsBtn" class="btn-secondary" type="button">入力を空欄にする</button>
       </div>
+      <button id="resetCourseOnlyBtn" class="btn-course-reset" type="button">枠番スコアだけ控えめ標準値（4.5〜0.2）に戻す</button>
       <div class="save-status" id="saveStatus">自動保存: 待機中</div>
     </div>
 
@@ -428,7 +484,7 @@
   </div>
 
   <script>
-    const STORAGE_KEY = "boatrace_score_inputs_v8";
+    const STORAGE_KEY = "boatrace_score_inputs_v11";
     const HISTORY_STORAGE_KEY = "boatrace_prediction_history_v1";
 
     const rankScores = {
@@ -438,13 +494,15 @@
       B2: -1.0
     };
 
+    const defaultCourseScores = [4.5, 2.2, 1.4, 0.9, 0.5, 0.2];
+
     const initialBoats = [
-      { rank: "A2", winRate: 6.00, quinellaRate: 40.0, motorRate: 30.0, courseScore: 8.0 },
-      { rank: "B1", winRate: 5.40, quinellaRate: 38.0, motorRate: 34.5, courseScore: 3.5 },
-      { rank: "A2", winRate: 5.80, quinellaRate: 41.0, motorRate: 41.0, courseScore: 2.0 },
-      { rank: "A1", winRate: 7.20, quinellaRate: 55.0, motorRate: 50.0, courseScore: 1.2 },
-      { rank: "B1", winRate: 4.90, quinellaRate: 32.0, motorRate: 30.0, courseScore: 0.7 },
-      { rank: "B2", winRate: 4.50, quinellaRate: 29.0, motorRate: 28.5, courseScore: 0.3 }
+      { rank: "A2", winRate: 6.00, quinellaRate: 40.0, motorRate: 30.0, courseScore: 4.5 },
+      { rank: "B1", winRate: 5.40, quinellaRate: 38.0, motorRate: 34.5, courseScore: 2.2 },
+      { rank: "A2", winRate: 5.80, quinellaRate: 41.0, motorRate: 41.0, courseScore: 1.4 },
+      { rank: "A1", winRate: 7.20, quinellaRate: 55.0, motorRate: 50.0, courseScore: 0.9 },
+      { rank: "B1", winRate: 4.90, quinellaRate: 32.0, motorRate: 30.0, courseScore: 0.5 },
+      { rank: "B2", winRate: 4.50, quinellaRate: 29.0, motorRate: 28.5, courseScore: 0.2 }
     ];
 
     let latestResult = null;
@@ -487,6 +545,20 @@
       } catch (e) {
         document.getElementById("saveStatus").textContent = "自動保存: 保存できませんでした";
       }
+    }
+
+    function setAllBoatsRank(targetRank) {
+      if (!["A1", "A2", "B1", "B2"].includes(targetRank)) return;
+      for (let boatNo = 1; boatNo <= 6; boatNo += 1) {
+        const selectEl = document.getElementById(`rank${boatNo}`);
+        if (selectEl) {
+          selectEl.value = targetRank;
+        }
+      }
+      saveCurrentState();
+      updateAll();
+      document.getElementById("csvStatus").textContent =
+        `級別: 1〜6号艇をすべて${targetRank}級に変更しました`;
     }
 
     function loadHistoryList() {
@@ -764,12 +836,12 @@
         throw new Error("読み込み対象の艇データがありません。");
       }
 
-      const boatsByNumber = Array.from({ length: 6 }, () => ({
+      const boatsByNumber = Array.from({ length: 6 }, (_, idx) => ({
         rank: "B1",
         winRate: "",
         quinellaRate: "",
         motorRate: "",
-        courseScore: ""
+        courseScore: String(defaultCourseScores[idx])
       }));
 
       let detectedVenue = "";
@@ -783,12 +855,13 @@
             : rowIdx + 1;
 
         if (boatNum >= 1 && boatNum <= 6) {
+          const csvCourse = cols[colMap.courseScore];
           boatsByNumber[boatNum - 1] = {
             rank: normalizeRank(cols[colMap.rank]),
             winRate: cols[colMap.winRate] ?? "",
             quinellaRate: cols[colMap.quinellaRate] ?? "",
             motorRate: cols[colMap.motorRate] ?? "",
-            courseScore: cols[colMap.courseScore] ?? ""
+            courseScore: csvCourse !== undefined && csvCourse !== "" ? csvCourse : String(defaultCourseScores[boatNum - 1])
           };
         }
 
@@ -838,12 +911,12 @@
     function downloadSampleCsv() {
       const sampleLines = [
         "boat,rank,winRate,quinellaRate,motorRate,courseScore,venue,race",
-        "1,A2,6.00,40.0,30.0,8.0,蒲郡,5R",
-        "2,B1,5.40,38.0,34.5,3.5,蒲郡,5R",
-        "3,A2,5.80,41.0,41.0,2.0,蒲郡,5R",
-        "4,A1,7.20,55.0,50.0,1.2,蒲郡,5R",
-        "5,B1,4.90,32.0,30.0,0.7,蒲郡,5R",
-        "6,B2,4.50,29.0,28.5,0.3,蒲郡,5R"
+        "1,A1,6.00,40.0,30.0,4.5,蒲郡,12R",
+        "2,A1,5.40,38.0,34.5,2.2,蒲郡,12R",
+        "3,A1,5.80,41.0,41.0,1.4,蒲郡,12R",
+        "4,A1,7.20,55.0,50.0,0.9,蒲郡,12R",
+        "5,A1,4.90,32.0,30.0,0.5,蒲郡,12R",
+        "6,A1,4.50,29.0,28.5,0.2,蒲郡,12R"
       ];
       const bom = "\uFEFF";
       const blob = new Blob([bom + sampleLines.join("\n")], { type: "text/csv;charset=utf-8;" });
@@ -878,6 +951,14 @@
         document.getElementById(`motor${boatNo}`).value = "";
       }
       document.getElementById("csvStatus").textContent = "CSV: 入力を空欄にしました";
+      saveCurrentState();
+      updateAll();
+    }
+
+    function resetCourseScoresOnly() {
+      defaultCourseScores.forEach((val, idx) => {
+        document.getElementById(`courseScore${idx + 1}`).value = val;
+      });
       saveCurrentState();
       updateAll();
     }
@@ -1022,6 +1103,10 @@
       });
     });
 
+    document.getElementById("setAllA1Btn").addEventListener("click", () => setAllBoatsRank("A1"));
+    document.getElementById("setAllA2Btn").addEventListener("click", () => setAllBoatsRank("A2"));
+    document.getElementById("setAllB1Btn").addEventListener("click", () => setAllBoatsRank("B1"));
+
     const csvFileInput = document.getElementById("csvFileInput");
     document.getElementById("csvUploadBtn").addEventListener("click", () => {
       csvFileInput.value = "";
@@ -1041,6 +1126,7 @@
     });
     document.getElementById("resetDefaultBtn").addEventListener("click", resetToDefault);
     document.getElementById("clearInputsBtn").addEventListener("click", clearInputs);
+    document.getElementById("resetCourseOnlyBtn").addEventListener("click", resetCourseScoresOnly);
 
     document.getElementById("saveHistoryBtn").addEventListener("click", addCurrentToHistory);
     document.getElementById("clearHistoryBtn").addEventListener("click", clearAllHistory);
