@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>スコア入力＆2連単・3連単生成（1着最大3艇対応）</title>
+  <title>スコア入力＆2連単・3連単生成（予想履歴対応）</title>
   <style>
     * {
       box-sizing: border-box;
@@ -27,6 +27,24 @@
       display: grid;
       grid-template-columns: 1.6fr 1fr;
       gap: 10px;
+    }
+    .csv-actions {
+      display: grid;
+      grid-template-columns: 1.3fr 1fr;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .csv-hint {
+      margin-top: 8px;
+      font-size: 0.78rem;
+      color: #64748b;
+      line-height: 1.45;
+    }
+    .csv-status {
+      margin-top: 6px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: #0f4c81;
     }
     .boat-card {
       background: #ffffff;
@@ -112,6 +130,21 @@
     .btn-primary:active {
       background-color: #09355c;
     }
+    .btn-save-history {
+      width: 100%;
+      min-height: 44px;
+      margin-top: 14px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: #ffffff;
+      background-color: #059669;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    .btn-save-history:active {
+      background-color: #047857;
+    }
     .sub-actions {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -120,7 +153,7 @@
     }
     .btn-secondary {
       min-height: 42px;
-      font-size: 0.9rem;
+      font-size: 0.88rem;
       font-weight: 700;
       color: #334155;
       background-color: #e2e8f0;
@@ -180,6 +213,106 @@
       background: #fef3c7;
       color: #92400e;
     }
+    .history-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .history-header h2 {
+      font-size: 1.05rem;
+      margin: 0;
+    }
+    .btn-clear-history {
+      padding: 6px 10px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #b91c1c;
+      background-color: #fee2e2;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .history-empty {
+      font-size: 0.88rem;
+      color: #64748b;
+      text-align: center;
+      padding: 16px 0;
+    }
+    .history-item {
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      background-color: #f8fafc;
+    }
+    .history-item-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+    }
+    .history-race-title {
+      font-weight: 700;
+      font-size: 0.95rem;
+      color: #0f4c81;
+    }
+    .history-time {
+      font-size: 0.75rem;
+      color: #64748b;
+    }
+    .history-meta {
+      font-size: 0.82rem;
+      color: #475569;
+      margin-bottom: 6px;
+    }
+    .history-bets-line {
+      font-size: 0.85rem;
+      margin-bottom: 4px;
+      line-height: 1.4;
+    }
+    .history-label-exacta {
+      display: inline-block;
+      background: #fef3c7;
+      color: #92400e;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 0.78rem;
+      margin-right: 4px;
+    }
+    .history-label-trifecta {
+      display: inline-block;
+      background: #e0f2fe;
+      color: #0369a1;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 0.78rem;
+      margin-right: 4px;
+    }
+    .history-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .btn-mini {
+      padding: 5px 10px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .btn-restore {
+      background-color: #e0e7ff;
+      color: #3730a3;
+    }
+    .btn-delete {
+      background-color: #f1f5f9;
+      color: #475569;
+    }
   </style>
 </head>
 <body>
@@ -236,6 +369,16 @@
           </select>
         </div>
       </div>
+
+      <div class="csv-actions">
+        <button id="csvUploadBtn" class="btn-secondary" type="button">CSVファイルを選ぶ</button>
+        <button id="downloadSampleBtn" class="btn-secondary" type="button">雛形CSV保存</button>
+      </div>
+      <input id="csvFileInput" type="file" accept=".csv,text/csv" style="display: none;">
+      <div class="csv-hint">
+        列順例: <code>boat,rank,winRate,quinellaRate,motorRate,courseScore,venue,race</code>（1〜6号艇分）
+      </div>
+      <div class="csv-status" id="csvStatus">CSV: 未読み込み</div>
     </div>
 
     <div id="boatsContainer"></div>
@@ -271,11 +414,22 @@
 
       <div class="bet-group-title" id="trifectaTitle">3連単（0点）</div>
       <div class="bets" id="trifectaArea"></div>
+
+      <button id="saveHistoryBtn" class="btn-save-history" type="button">この予想を履歴に保存する</button>
+    </div>
+
+    <div class="card">
+      <div class="history-header">
+        <h2 id="historyHeading">予想履歴（0件）</h2>
+        <button id="clearHistoryBtn" class="btn-clear-history" type="button">履歴をすべて消去</button>
+      </div>
+      <div id="historyListArea"></div>
     </div>
   </div>
 
   <script>
-    const STORAGE_KEY = "boatrace_score_inputs_v6";
+    const STORAGE_KEY = "boatrace_score_inputs_v8";
+    const HISTORY_STORAGE_KEY = "boatrace_prediction_history_v1";
 
     const rankScores = {
       A1: 2.0,
@@ -293,6 +447,24 @@
       { rank: "B2", winRate: 4.50, quinellaRate: 29.0, motorRate: 28.5, courseScore: 0.3 }
     ];
 
+    let latestResult = null;
+
+    function getCurrentFormState() {
+      const venueName = document.getElementById("venueName").value;
+      const raceNo = document.getElementById("raceNo").value;
+      const boats = [1, 2, 3, 4, 5, 6].map((n) => ({
+        rank: document.getElementById(`rank${n}`).value,
+        winRate: document.getElementById(`win${n}`).value,
+        quinellaRate: document.getElementById(`quinella${n}`).value,
+        motorRate: document.getElementById(`motor${n}`).value,
+        courseScore: document.getElementById(`courseScore${n}`).value
+      }));
+      const threshold = document.getElementById("threshold").value;
+      const firstCount = document.getElementById("firstCount").value;
+
+      return { venueName, raceNo, boats, threshold, firstCount };
+    }
+
     function loadSavedState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
@@ -308,27 +480,158 @@
     }
 
     function saveCurrentState() {
-      const venueName = document.getElementById("venueName").value;
-      const raceNo = document.getElementById("raceNo").value;
-      const boats = [1, 2, 3, 4, 5, 6].map((n) => ({
-        rank: document.getElementById(`rank${n}`).value,
-        winRate: document.getElementById(`win${n}`).value,
-        quinellaRate: document.getElementById(`quinella${n}`).value,
-        motorRate: document.getElementById(`motor${n}`).value,
-        courseScore: document.getElementById(`courseScore${n}`).value
-      }));
-      const threshold = document.getElementById("threshold").value;
-      const firstCount = document.getElementById("firstCount").value;
-
+      const state = getCurrentFormState();
       try {
-        localStorage.setItem(
-          STORAGE_KEY,
-          JSON.stringify({ venueName, raceNo, boats, threshold, firstCount })
-        );
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         document.getElementById("saveStatus").textContent = "自動保存: 保存済み";
       } catch (e) {
         document.getElementById("saveStatus").textContent = "自動保存: 保存できませんでした";
       }
+    }
+
+    function loadHistoryList() {
+      try {
+        const raw = localStorage.getItem(HISTORY_STORAGE_KEY);
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveHistoryList(list) {
+      try {
+        localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(list));
+      } catch (e) {
+        alert("履歴の保存容量がいっぱいのため保存できませんでした。");
+      }
+    }
+
+    function formatNow() {
+      const d = new Date();
+      const mm = String(d.getMonth() + 1).padStart(2, "0");
+      const dd = String(d.getDate()).padStart(2, "0");
+      const hh = String(d.getHours()).padStart(2, "0");
+      const mi = String(d.getMinutes()).padStart(2, "0");
+      return `${mm}/${dd} ${hh}:${mi}`;
+    }
+
+    function addCurrentToHistory() {
+      if (!latestResult) return;
+
+      const state = getCurrentFormState();
+      const venueLabel = state.venueName.trim() || "レース場未入力";
+      const entry = {
+        id: String(Date.now()),
+        savedAt: formatNow(),
+        venueLabel,
+        raceNo: state.raceNo,
+        mode: latestResult.mode,
+        order: latestResult.order,
+        scoreDiff: latestResult.scoreDiff,
+        exacta: latestResult.exacta,
+        trifecta: latestResult.trifecta,
+        snapshot: state
+      };
+
+      const list = loadHistoryList();
+      list.unshift(entry);
+      saveHistoryList(list);
+      renderHistoryList();
+    }
+
+    function restoreHistoryEntry(id) {
+      const list = loadHistoryList();
+      const target = list.find((item) => item.id === id);
+      if (!target || !target.snapshot) return;
+
+      const snap = target.snapshot;
+      document.getElementById("venueName").value = snap.venueName || "";
+      document.getElementById("raceNo").value = snap.raceNo || "1R";
+      renderBoatInputs(snap.boats);
+      document.getElementById("threshold").value = snap.threshold ?? 1.5;
+      document.getElementById("firstCount").value = snap.firstCount || "1";
+
+      saveCurrentState();
+      updateAll();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function deleteHistoryEntry(id) {
+      const list = loadHistoryList().filter((item) => item.id !== id);
+      saveHistoryList(list);
+      renderHistoryList();
+    }
+
+    function clearAllHistory() {
+      const list = loadHistoryList();
+      if (list.length === 0) return;
+      saveHistoryList([]);
+      renderHistoryList();
+    }
+
+    function renderHistoryList() {
+      const list = loadHistoryList();
+      const heading = document.getElementById("historyHeading");
+      const area = document.getElementById("historyListArea");
+
+      heading.textContent = `予想履歴（${list.length}件）`;
+      area.innerHTML = "";
+
+      if (list.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "history-empty";
+        empty.textContent = "まだ保存された予想履歴はありません。";
+        area.appendChild(empty);
+        return;
+      }
+
+      list.forEach((item) => {
+        const card = document.createElement("div");
+        card.className = "history-item";
+
+        const exactaText = item.exacta && item.exacta.length > 0 ? item.exacta.join(", ") : "なし";
+        const trifectaText = item.trifecta && item.trifecta.length > 0 ? item.trifecta.join(", ") : "なし";
+
+        card.innerHTML = `
+          <div class="history-item-top">
+            <span class="history-race-title">${escapeHtml(item.venueLabel)} ${escapeHtml(item.raceNo)}</span>
+            <span class="history-time">${escapeHtml(item.savedAt)}</span>
+          </div>
+          <div class="history-meta">
+            ${escapeHtml(item.mode)} / 順位: ${item.order.join(" > ")}（点差 ${item.scoreDiff}）
+          </div>
+          <div class="history-bets-line">
+            <span class="history-label-exacta">2連単(${item.exacta.length}点)</span>${escapeHtml(exactaText)}
+          </div>
+          <div class="history-bets-line">
+            <span class="history-label-trifecta">3連単(${item.trifecta.length}点)</span>${escapeHtml(trifectaText)}
+          </div>
+          <div class="history-actions">
+            <button type="button" class="btn-mini btn-restore" data-action="restore" data-id="${item.id}">入力欄に復元</button>
+            <button type="button" class="btn-mini btn-delete" data-action="delete" data-id="${item.id}">削除</button>
+          </div>
+        `;
+        area.appendChild(card);
+      });
+
+      area.querySelectorAll("button[data-action]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const action = btn.getAttribute("data-action");
+          const id = btn.getAttribute("data-id");
+          if (action === "restore") restoreHistoryEntry(id);
+          if (action === "delete") deleteHistoryEntry(id);
+        });
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
     }
 
     function renderBoatInputs(boatsData) {
@@ -388,19 +691,180 @@
       });
     }
 
+    function normalizeRank(rawRank) {
+      const upper = String(rawRank || "").trim().toUpperCase();
+      if (["A1", "A2", "B1", "B2"].includes(upper)) {
+        return upper;
+      }
+      return "B1";
+    }
+
+    function normalizeRaceNo(rawRace) {
+      const cleaned = String(rawRace || "").trim().toUpperCase();
+      const matched = cleaned.match(/^(1[0-2]|[1-9])R?$/);
+      if (matched) {
+        return `${matched[1]}R`;
+      }
+      return null;
+    }
+
+    function parseCsvText(csvText) {
+      const lines = csvText
+        .replace(/\r\n/g, "\n")
+        .replace(/\r/g, "\n")
+        .split("\n")
+        .map((line) => line.trim())
+        .filter((line) => line.length > 0);
+
+      if (lines.length === 0) {
+        throw new Error("CSVにデータ行がありません。");
+      }
+
+      const rows = lines.map((line) =>
+        line.split(",").map((cell) => cell.replace(/^"(.*)"$/, "$1").trim())
+      );
+
+      let startIdx = 0;
+      let colMap = {
+        boat: 0,
+        rank: 1,
+        winRate: 2,
+        quinellaRate: 3,
+        motorRate: 4,
+        courseScore: 5,
+        venue: 6,
+        race: 7
+      };
+
+      const firstCellLower = (rows[0][0] || "").toLowerCase();
+      const secondCellUpper = (rows[0][1] || "").toUpperCase();
+      const isHeader =
+        firstCellLower.includes("boat") ||
+        firstCellLower.includes("艇") ||
+        secondCellUpper.includes("RANK") ||
+        secondCellUpper.includes("級");
+
+      if (isHeader) {
+        startIdx = 1;
+        rows[0].forEach((header, idx) => {
+          const h = header.toLowerCase().replace(/\s+/g, "");
+          if (["boat", "boatno", "号艇", "枠"].includes(h)) colMap.boat = idx;
+          else if (["rank", "class", "級別", "クラス"].includes(h)) colMap.rank = idx;
+          else if (["winrate", "win", "勝率"].includes(h)) colMap.winRate = idx;
+          else if (["quinellarate", "quinella", "選手2連対率", "2連対率"].includes(h)) colMap.quinellaRate = idx;
+          else if (["motorrate", "motor", "モーター2連対率", "モーター"].includes(h)) colMap.motorRate = idx;
+          else if (["coursescore", "course", "枠番スコア", "枠スコア"].includes(h)) colMap.courseScore = idx;
+          else if (["venue", "stadium", "場", "レース場", "会場"].includes(h)) colMap.venue = idx;
+          else if (["race", "raceno", "r", "レース", "レース番号"].includes(h)) colMap.race = idx;
+        });
+      }
+
+      const dataRows = rows.slice(startIdx);
+      if (dataRows.length === 0) {
+        throw new Error("読み込み対象の艇データがありません。");
+      }
+
+      const boatsByNumber = Array.from({ length: 6 }, () => ({
+        rank: "B1",
+        winRate: "",
+        quinellaRate: "",
+        motorRate: "",
+        courseScore: ""
+      }));
+
+      let detectedVenue = "";
+      let detectedRace = "";
+
+      dataRows.forEach((cols, rowIdx) => {
+        const rawBoat = parseInt(cols[colMap.boat], 10);
+        const boatNum =
+          Number.isInteger(rawBoat) && rawBoat >= 1 && rawBoat <= 6
+            ? rawBoat
+            : rowIdx + 1;
+
+        if (boatNum >= 1 && boatNum <= 6) {
+          boatsByNumber[boatNum - 1] = {
+            rank: normalizeRank(cols[colMap.rank]),
+            winRate: cols[colMap.winRate] ?? "",
+            quinellaRate: cols[colMap.quinellaRate] ?? "",
+            motorRate: cols[colMap.motorRate] ?? "",
+            courseScore: cols[colMap.courseScore] ?? ""
+          };
+        }
+
+        if (!detectedVenue && colMap.venue !== undefined && cols[colMap.venue]) {
+          detectedVenue = cols[colMap.venue];
+        }
+        if (!detectedRace && colMap.race !== undefined && cols[colMap.race]) {
+          const normalized = normalizeRaceNo(cols[colMap.race]);
+          if (normalized) detectedRace = normalized;
+        }
+      });
+
+      return { boats: boatsByNumber, venue: detectedVenue, race: detectedRace, count: Math.min(6, dataRows.length) };
+    }
+
+    function applyCsvFile(file) {
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        try {
+          const text = event.target.result;
+          const parsed = parseCsvText(text);
+
+          if (parsed.venue) {
+            document.getElementById("venueName").value = parsed.venue;
+          }
+          if (parsed.race) {
+            document.getElementById("raceNo").value = parsed.race;
+          }
+
+          renderBoatInputs(parsed.boats);
+          saveCurrentState();
+          updateAll();
+
+          document.getElementById("csvStatus").textContent =
+            `CSV: 「${file.name}」から${parsed.count}艇分を読み込みました`;
+        } catch (err) {
+          document.getElementById("csvStatus").textContent =
+            `CSVエラー: ${err.message || "読み込みに失敗しました"}`;
+        }
+      };
+      reader.onerror = () => {
+        document.getElementById("csvStatus").textContent = "CSVエラー: ファイルを読み取れませんでした";
+      };
+      reader.readAsText(file, "UTF-8");
+    }
+
+    function downloadSampleCsv() {
+      const sampleLines = [
+        "boat,rank,winRate,quinellaRate,motorRate,courseScore,venue,race",
+        "1,A2,6.00,40.0,30.0,8.0,蒲郡,5R",
+        "2,B1,5.40,38.0,34.5,3.5,蒲郡,5R",
+        "3,A2,5.80,41.0,41.0,2.0,蒲郡,5R",
+        "4,A1,7.20,55.0,50.0,1.2,蒲郡,5R",
+        "5,B1,4.90,32.0,30.0,0.7,蒲郡,5R",
+        "6,B2,4.50,29.0,28.5,0.3,蒲郡,5R"
+      ];
+      const bom = "\uFEFF";
+      const blob = new Blob([bom + sampleLines.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "boatrace_sample.csv";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      document.getElementById("csvStatus").textContent = "CSV: 雛形（boatrace_sample.csv）を保存しました";
+    }
+
     function resetToDefault() {
       document.getElementById("venueName").value = "";
       document.getElementById("raceNo").value = "1R";
-      initialBoats.forEach((boat, idx) => {
-        const boatNo = idx + 1;
-        document.getElementById(`rank${boatNo}`).value = boat.rank;
-        document.getElementById(`win${boatNo}`).value = boat.winRate;
-        document.getElementById(`quinella${boatNo}`).value = boat.quinellaRate;
-        document.getElementById(`motor${boatNo}`).value = boat.motorRate;
-        document.getElementById(`courseScore${boatNo}`).value = boat.courseScore;
-      });
+      renderBoatInputs(initialBoats);
       document.getElementById("threshold").value = 1.5;
       document.getElementById("firstCount").value = "1";
+      document.getElementById("csvStatus").textContent = "CSV: 初期値に戻しました";
       saveCurrentState();
       updateAll();
     }
@@ -413,6 +877,7 @@
         document.getElementById(`quinella${boatNo}`).value = "";
         document.getElementById(`motor${boatNo}`).value = "";
       }
+      document.getElementById("csvStatus").textContent = "CSV: 入力を空欄にしました";
       saveCurrentState();
       updateAll();
     }
@@ -512,6 +977,7 @@
       const firstCount = document.getElementById("firstCount").value;
 
       const result = generateBets(scores, threshold, firstCount);
+      latestResult = result;
 
       document.getElementById("modeText").textContent = `判定モード: ${result.mode}`;
       document.getElementById("metaText").textContent =
@@ -556,13 +1022,31 @@
       });
     });
 
+    const csvFileInput = document.getElementById("csvFileInput");
+    document.getElementById("csvUploadBtn").addEventListener("click", () => {
+      csvFileInput.value = "";
+      csvFileInput.click();
+    });
+    csvFileInput.addEventListener("change", (event) => {
+      const file = event.target.files && event.target.files[0];
+      if (file) {
+        applyCsvFile(file);
+      }
+    });
+    document.getElementById("downloadSampleBtn").addEventListener("click", downloadSampleCsv);
+
     document.getElementById("calcBtn").addEventListener("click", () => {
       saveCurrentState();
       updateAll();
     });
     document.getElementById("resetDefaultBtn").addEventListener("click", resetToDefault);
     document.getElementById("clearInputsBtn").addEventListener("click", clearInputs);
+
+    document.getElementById("saveHistoryBtn").addEventListener("click", addCurrentToHistory);
+    document.getElementById("clearHistoryBtn").addEventListener("click", clearAllHistory);
+
     updateAll();
+    renderHistoryList();
   </script>
 </body>
 </html>
