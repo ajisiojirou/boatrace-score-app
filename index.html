@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>スコア入力＆2連単・3連単生成（1着最大3艇対応）</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      margin: 0;
+      padding: 16px;
+      background-color: #f4f6f9;
+      color: #1f2937;
+    }
+    .container {
+      max-width: 480px;
+      margin: 0 auto;
+    }
+    h1 {
+      font-size: 1.2rem;
+      margin: 0 0 12px;
+    }
+    .race-grid {
+      display: grid;
+      grid-template-columns: 1.6fr 1fr;
+      gap: 10px;
+    }
+    .boat-card {
+      background: #ffffff;
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+    }
+    .boat-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-weight: 700;
+    }
+    .score-badge {
+      background: #eef2ff;
+      color: #3730a3;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.9rem;
+    }
+    .inputs-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+    .field-full {
+      grid-column: span 2;
+    }
+    .field label {
+      display: block;
+      font-size: 0.78rem;
+      color: #4b5563;
+      margin-bottom: 4px;
+    }
+    input[type="number"],
+    input[type="text"],
+    select {
+      width: 100%;
+      padding: 8px;
+      font-size: 0.95rem;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      background: #ffffff;
+    }
+    input[type="number"] {
+      text-align: right;
+    }
+    .card {
+      background: #ffffff;
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 14px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+    }
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      font-size: 0.95rem;
+      gap: 10px;
+    }
+    .setting-row input {
+      width: 96px;
+    }
+    .setting-row select {
+      width: 130px;
+      text-align: right;
+    }
+    .btn-primary {
+      width: 100%;
+      min-height: 48px;
+      font-size: 1rem;
+      font-weight: 700;
+      color: #ffffff;
+      background-color: #0f4c81;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    .btn-primary:active {
+      background-color: #09355c;
+    }
+    .sub-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .btn-secondary {
+      min-height: 42px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: #334155;
+      background-color: #e2e8f0;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    .btn-secondary:active {
+      background-color: #cbd5e1;
+    }
+    .save-status {
+      margin-top: 8px;
+      font-size: 0.8rem;
+      color: #64748b;
+      text-align: right;
+    }
+    .race-banner {
+      display: inline-block;
+      background: #0f4c81;
+      color: #ffffff;
+      font-size: 0.85rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 6px;
+      margin-bottom: 8px;
+    }
+    .result-title {
+      font-weight: 700;
+      margin-bottom: 6px;
+      font-size: 1rem;
+    }
+    .meta {
+      font-size: 0.9rem;
+      color: #4b5563;
+      margin-bottom: 12px;
+    }
+    .bet-group-title {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: #1e293b;
+      margin: 10px 0 6px;
+    }
+    .bets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .bet-chip {
+      background: #e0f2fe;
+      color: #0369a1;
+      font-weight: 700;
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 0.95rem;
+    }
+    .bet-chip-exacta {
+      background: #fef3c7;
+      color: #92400e;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>スコア＆2連単・3連単生成</h1>
+
+    <div class="card">
+      <div class="race-grid">
+        <div class="field">
+          <label for="venueName">レース場名</label>
+          <input id="venueName" type="text" list="venueList" placeholder="例: 蒲郡・常滑・浜名湖">
+          <datalist id="venueList">
+            <option value="桐生">
+            <option value="戸田">
+            <option value="江戸川">
+            <option value="平和島">
+            <option value="多摩川">
+            <option value="浜名湖">
+            <option value="蒲郡">
+            <option value="常滑">
+            <option value="津">
+            <option value="三国">
+            <option value="びわこ">
+            <option value="住之江">
+            <option value="尼崎">
+            <option value="鳴門">
+            <option value="丸亀">
+            <option value="児島">
+            <option value="宮島">
+            <option value="徳山">
+            <option value="下関">
+            <option value="若松">
+            <option value="芦屋">
+            <option value="福岡">
+            <option value="唐津">
+            <option value="大村">
+          </datalist>
+        </div>
+        <div class="field">
+          <label for="raceNo">レース番号</label>
+          <select id="raceNo">
+            <option value="1R">1R</option>
+            <option value="2R">2R</option>
+            <option value="3R">3R</option>
+            <option value="4R">4R</option>
+            <option value="5R">5R</option>
+            <option value="6R">6R</option>
+            <option value="7R">7R</option>
+            <option value="8R">8R</option>
+            <option value="9R">9R</option>
+            <option value="10R">10R</option>
+            <option value="11R">11R</option>
+            <option value="12R">12R</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div id="boatsContainer"></div>
+
+    <div class="card">
+      <div class="setting-row">
+        <label for="threshold">1位-2位 差しきい値（閾値）</label>
+        <input id="threshold" type="number" step="0.1" inputmode="decimal" value="1.5">
+      </div>
+      <div class="setting-row">
+        <label for="firstCount">1着候補数（最大3艇）</label>
+        <select id="firstCount">
+          <option value="1">1艇（1位のみ）</option>
+          <option value="2">2艇（1〜2位）</option>
+          <option value="3">3艇（1〜3位）</option>
+        </select>
+      </div>
+      <button id="calcBtn" class="btn-primary" type="button">合計スコアと買い目を計算する</button>
+      <div class="sub-actions">
+        <button id="resetDefaultBtn" class="btn-secondary" type="button">初期値に戻す</button>
+        <button id="clearInputsBtn" class="btn-secondary" type="button">入力を空欄にする</button>
+      </div>
+      <div class="save-status" id="saveStatus">自動保存: 待機中</div>
+    </div>
+
+    <div class="card">
+      <div class="race-banner" id="raceBanner">レース未指定 1R</div>
+      <div class="result-title" id="modeText">判定モード: -</div>
+      <div class="meta" id="metaText">順位: - / 点差: -</div>
+
+      <div class="bet-group-title" id="exactaTitle">2連単（0点）</div>
+      <div class="bets" id="exactaArea"></div>
+
+      <div class="bet-group-title" id="trifectaTitle">3連単（0点）</div>
+      <div class="bets" id="trifectaArea"></div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "boatrace_score_inputs_v6";
+
+    const rankScores = {
+      A1: 2.0,
+      A2: 1.0,
+      B1: 0.0,
+      B2: -1.0
+    };
+
+    const initialBoats = [
+      { rank: "A2", winRate: 6.00, quinellaRate: 40.0, motorRate: 30.0, courseScore: 8.0 },
+      { rank: "B1", winRate: 5.40, quinellaRate: 38.0, motorRate: 34.5, courseScore: 3.5 },
+      { rank: "A2", winRate: 5.80, quinellaRate: 41.0, motorRate: 41.0, courseScore: 2.0 },
+      { rank: "A1", winRate: 7.20, quinellaRate: 55.0, motorRate: 50.0, courseScore: 1.2 },
+      { rank: "B1", winRate: 4.90, quinellaRate: 32.0, motorRate: 30.0, courseScore: 0.7 },
+      { rank: "B2", winRate: 4.50, quinellaRate: 29.0, motorRate: 28.5, courseScore: 0.3 }
+    ];
+
+    function loadSavedState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (!parsed || !Array.isArray(parsed.boats) || parsed.boats.length !== 6) {
+          return null;
+        }
+        return parsed;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function saveCurrentState() {
+      const venueName = document.getElementById("venueName").value;
+      const raceNo = document.getElementById("raceNo").value;
+      const boats = [1, 2, 3, 4, 5, 6].map((n) => ({
+        rank: document.getElementById(`rank${n}`).value,
+        winRate: document.getElementById(`win${n}`).value,
+        quinellaRate: document.getElementById(`quinella${n}`).value,
+        motorRate: document.getElementById(`motor${n}`).value,
+        courseScore: document.getElementById(`courseScore${n}`).value
+      }));
+      const threshold = document.getElementById("threshold").value;
+      const firstCount = document.getElementById("firstCount").value;
+
+      try {
+        localStorage.setItem(
+          STORAGE_KEY,
+          JSON.stringify({ venueName, raceNo, boats, threshold, firstCount })
+        );
+        document.getElementById("saveStatus").textContent = "自動保存: 保存済み";
+      } catch (e) {
+        document.getElementById("saveStatus").textContent = "自動保存: 保存できませんでした";
+      }
+    }
+
+    function renderBoatInputs(boatsData) {
+      const container = document.getElementById("boatsContainer");
+      container.innerHTML = "";
+
+      boatsData.forEach((boat, idx) => {
+        const boatNo = idx + 1;
+        const currentRank = boat.rank || "B1";
+        const card = document.createElement("div");
+        card.className = "boat-card";
+        card.innerHTML = `
+          <div class="boat-header">
+            <span>${boatNo}号艇</span>
+            <span class="score-badge" id="badgeScore${boatNo}">スコア: 0.00</span>
+          </div>
+          <div class="inputs-grid">
+            <div class="field field-full">
+              <label for="rank${boatNo}">選手クラス（級別）</label>
+              <select id="rank${boatNo}">
+                <option value="A1" ${currentRank === "A1" ? "selected" : ""}>A1級（+${rankScores.A1.toFixed(1)}）</option>
+                <option value="A2" ${currentRank === "A2" ? "selected" : ""}>A2級（+${rankScores.A2.toFixed(1)}）</option>
+                <option value="B1" ${currentRank === "B1" ? "selected" : ""}>B1級（${rankScores.B1.toFixed(1)}）</option>
+                <option value="B2" ${currentRank === "B2" ? "selected" : ""}>B2級（${rankScores.B2.toFixed(1)}）</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="win${boatNo}">勝率</label>
+              <input id="win${boatNo}" type="number" step="0.01" inputmode="decimal" value="${boat.winRate}">
+            </div>
+            <div class="field">
+              <label for="quinella${boatNo}">選手2連対率(%) [÷10]</label>
+              <input id="quinella${boatNo}" type="number" step="0.1" inputmode="decimal" value="${boat.quinellaRate}">
+            </div>
+            <div class="field">
+              <label for="motor${boatNo}">モーター2連対率(%) [÷20]</label>
+              <input id="motor${boatNo}" type="number" step="0.1" inputmode="decimal" value="${boat.motorRate}">
+            </div>
+            <div class="field">
+              <label for="courseScore${boatNo}">枠番スコア</label>
+              <input id="courseScore${boatNo}" type="number" step="0.1" inputmode="decimal" value="${boat.courseScore}">
+            </div>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+
+      container.querySelectorAll("input, select").forEach((el) => {
+        el.addEventListener("input", () => {
+          saveCurrentState();
+          updateAll();
+        });
+        el.addEventListener("change", () => {
+          saveCurrentState();
+          updateAll();
+        });
+      });
+    }
+
+    function resetToDefault() {
+      document.getElementById("venueName").value = "";
+      document.getElementById("raceNo").value = "1R";
+      initialBoats.forEach((boat, idx) => {
+        const boatNo = idx + 1;
+        document.getElementById(`rank${boatNo}`).value = boat.rank;
+        document.getElementById(`win${boatNo}`).value = boat.winRate;
+        document.getElementById(`quinella${boatNo}`).value = boat.quinellaRate;
+        document.getElementById(`motor${boatNo}`).value = boat.motorRate;
+        document.getElementById(`courseScore${boatNo}`).value = boat.courseScore;
+      });
+      document.getElementById("threshold").value = 1.5;
+      document.getElementById("firstCount").value = "1";
+      saveCurrentState();
+      updateAll();
+    }
+
+    function clearInputs() {
+      document.getElementById("raceNo").value = "1R";
+      for (let boatNo = 1; boatNo <= 6; boatNo += 1) {
+        document.getElementById(`rank${boatNo}`).value = "B1";
+        document.getElementById(`win${boatNo}`).value = "";
+        document.getElementById(`quinella${boatNo}`).value = "";
+        document.getElementById(`motor${boatNo}`).value = "";
+      }
+      saveCurrentState();
+      updateAll();
+    }
+
+    function calcBoatScore(rank, winRate, quinellaRate, motorRate, courseScore) {
+      const rScore = rankScores[rank] ?? 0;
+      const total = winRate + (quinellaRate / 10) + (motorRate / 20) + courseScore + rScore;
+      return Number(total.toFixed(2));
+    }
+
+    function generateBets(scores, threshold, firstCount) {
+      const safeFirstCount = Math.min(3, Math.max(1, parseInt(firstCount, 10) || 1));
+
+      const ranked = scores
+        .map((score, idx) => ({ boat: idx + 1, score }))
+        .sort((a, b) => b.score - a.score);
+
+      const scoreDiff = Number((ranked[0].score - ranked[1].score).toFixed(2));
+      const order = ranked.map((item) => item.boat);
+
+      let mode = "";
+      let firstCands = [];
+      let secondCands = [];
+      let thirdCands = [];
+
+      if (scoreDiff >= threshold) {
+        mode = `1着${safeFirstCount}艇フォーメーション`;
+        firstCands = order.slice(0, safeFirstCount);
+        secondCands = order.slice(0, 3);
+        thirdCands = order.slice(0, 4);
+      } else {
+        mode = "上位3艇ボックス";
+        const top3 = order.slice(0, 3);
+        firstCands = top3;
+        secondCands = top3;
+        thirdCands = top3;
+      }
+
+      const exacta = [];
+      for (const b1 of firstCands) {
+        for (const b2 of secondCands) {
+          if (b1 !== b2) {
+            exacta.push(`${b1}-${b2}`);
+          }
+        }
+      }
+
+      const trifecta = [];
+      for (const b1 of firstCands) {
+        for (const b2 of secondCands) {
+          for (const b3 of thirdCands) {
+            if (new Set([b1, b2, b3]).size === 3) {
+              trifecta.push(`${b1}-${b2}-${b3}`);
+            }
+          }
+        }
+      }
+
+      return { mode, scoreDiff, order, exacta, trifecta };
+    }
+
+    function renderChips(containerId, items, extraClass = "") {
+      const area = document.getElementById(containerId);
+      area.innerHTML = "";
+      items.forEach((item) => {
+        const chip = document.createElement("span");
+        chip.className = extraClass ? `bet-chip ${extraClass}` : "bet-chip";
+        chip.textContent = item;
+        area.appendChild(chip);
+      });
+    }
+
+    function updateAll() {
+      const venueText = document.getElementById("venueName").value.trim() || "レース場未入力";
+      const raceNoText = document.getElementById("raceNo").value;
+      document.getElementById("raceBanner").textContent = `${venueText} ${raceNoText}`;
+
+      const scores = [1, 2, 3, 4, 5, 6].map((n) => {
+        const rank = document.getElementById(`rank${n}`).value;
+        const winVal = parseFloat(document.getElementById(`win${n}`).value);
+        const quinellaVal = parseFloat(document.getElementById(`quinella${n}`).value);
+        const motorVal = parseFloat(document.getElementById(`motor${n}`).value);
+        const courseVal = parseFloat(document.getElementById(`courseScore${n}`).value);
+
+        const winRate = Number.isNaN(winVal) ? 0 : winVal;
+        const quinellaRate = Number.isNaN(quinellaVal) ? 0 : quinellaVal;
+        const motorRate = Number.isNaN(motorVal) ? 0 : motorVal;
+        const courseScore = Number.isNaN(courseVal) ? 0 : courseVal;
+
+        const score = calcBoatScore(rank, winRate, quinellaRate, motorRate, courseScore);
+        document.getElementById(`badgeScore${n}`).textContent = `スコア: ${score.toFixed(2)}`;
+        return score;
+      });
+
+      const rawThreshold = parseFloat(document.getElementById("threshold").value);
+      const threshold = Number.isNaN(rawThreshold) ? 1.5 : rawThreshold;
+      const firstCount = document.getElementById("firstCount").value;
+
+      const result = generateBets(scores, threshold, firstCount);
+
+      document.getElementById("modeText").textContent = `判定モード: ${result.mode}`;
+      document.getElementById("metaText").textContent =
+        `順位: ${result.order.join(" > ")} / 点差: ${result.scoreDiff}`;
+
+      document.getElementById("exactaTitle").textContent = `2連単（${result.exacta.length}点）`;
+      document.getElementById("trifectaTitle").textContent = `3連単（${result.trifecta.length}点）`;
+
+      renderChips("exactaArea", result.exacta, "bet-chip-exacta");
+      renderChips("trifectaArea", result.trifecta);
+    }
+
+    const saved = loadSavedState();
+    if (saved) {
+      if (saved.venueName !== undefined) {
+        document.getElementById("venueName").value = saved.venueName;
+      }
+      if (saved.raceNo !== undefined) {
+        document.getElementById("raceNo").value = saved.raceNo;
+      }
+      renderBoatInputs(saved.boats);
+      if (saved.threshold !== undefined) {
+        document.getElementById("threshold").value = saved.threshold;
+      }
+      if (saved.firstCount !== undefined) {
+        document.getElementById("firstCount").value = saved.firstCount;
+      }
+      document.getElementById("saveStatus").textContent = "自動保存: 前回の入力を復元しました";
+    } else {
+      renderBoatInputs(initialBoats);
+    }
+
+    ["venueName", "raceNo", "threshold", "firstCount"].forEach((id) => {
+      const el = document.getElementById(id);
+      el.addEventListener("input", () => {
+        saveCurrentState();
+        updateAll();
+      });
+      el.addEventListener("change", () => {
+        saveCurrentState();
+        updateAll();
+      });
+    });
+
+    document.getElementById("calcBtn").addEventListener("click", () => {
+      saveCurrentState();
+      updateAll();
+    });
+    document.getElementById("resetDefaultBtn").addEventListener("click", resetToDefault);
+    document.getElementById("clearInputsBtn").addEventListener("click", clearInputs);
+    updateAll();
+  </script>
+</body>
+</html>
